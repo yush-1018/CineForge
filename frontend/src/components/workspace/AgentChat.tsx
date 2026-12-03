@@ -199,8 +199,8 @@ export function AgentChat({ project, workflowState, onFetchState, onSwitchTab }:
         currentState.current_stage = 'editor_agent';
         currentState.approval_states = { ...(currentState.approval_states || {}), voiceovers_approved: true, video_approved: true };
         currentState.video_shots = ctx.videoShots;
-        currentState.final_video_url = ctx.videoShots[0]?.video_url || '/Card_1_Video.mp4';
-        currentState.final_film_url = ctx.videoShots[0]?.video_url || '/Card_1_Video.mp4';
+        currentState.final_video_url = 'animated://master';
+        currentState.final_film_url = 'animated://master';
         try { localStorage.setItem(storageKey, JSON.stringify(currentState)); } catch {}
         setIsLoading(false);
         setThinkingExpanded(false);

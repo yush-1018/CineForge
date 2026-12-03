@@ -3,6 +3,7 @@ import type { WorkflowState } from '../../types/workflow';
 import { useTheme } from '../../context/ThemeContext';
 import { Film, Play, CheckCircle2, Download, Clapperboard, RotateCcw, Loader2 } from 'lucide-react';
 import apiClient from '../../api/client';
+import { AnimatedScenePlayer } from './AnimatedScenePlayer';
 
 interface VideoViewerProps {
   workflowState: WorkflowState | null;
@@ -12,7 +13,7 @@ interface VideoViewerProps {
 
 function isSafeMediaUrl(url: string | null | undefined): boolean {
   if (!url) return false;
-  return url.startsWith('/') || url.startsWith('https://') || url.startsWith('http://');
+  return url.startsWith('/') || url.startsWith('https://') || url.startsWith('http://') || url.startsWith('animated://');
 }
 
 export function VideoViewer({ workflowState, projectId, onRefreshState }: VideoViewerProps) {
@@ -139,7 +140,7 @@ export function VideoViewer({ workflowState, projectId, onRefreshState }: VideoV
         </div>
 
         <div className={`flex items-center p-1 rounded-xl text-xs font-medium ${isDark ? 'bg-white/10' : 'bg-stone-200/70'}`}>
-          {finalVideoUrl && (
+          {finalVideoUrl && !finalVideoUrl.startsWith('animated://') && (
             <button
               onClick={() => {
                 setActiveViewMode('film');
@@ -172,7 +173,7 @@ export function VideoViewer({ workflowState, projectId, onRefreshState }: VideoV
         </div>
 
         <div className="flex items-center gap-3">
-          {finalVideoUrl && (
+          {finalVideoUrl && !finalVideoUrl.startsWith('animated://') && (
             <a
               href={finalVideoUrl}
               download="cineforge_final_film.mp4"
@@ -215,7 +216,7 @@ export function VideoViewer({ workflowState, projectId, onRefreshState }: VideoV
             isDark ? 'bg-[#0E111A] border-white/10 shadow-black/60' : 'bg-stone-900 border-stone-800'
           }`}>
             <div className="relative aspect-video w-full bg-black flex items-center justify-center group">
-              {activeVideoSrc ? (
+              {activeVideoSrc && !activeVideoSrc.startsWith('animated://') ? (
                 <video
                   key={activeVideoSrc}
                   ref={mainVideoRef}
@@ -225,6 +226,14 @@ export function VideoViewer({ workflowState, projectId, onRefreshState }: VideoV
                   onPlay={() => setIsPlayingMain(true)}
                   onPause={() => setIsPlayingMain(false)}
                   onEnded={() => setIsPlayingMain(false)}
+                />
+              ) : videoShots.length > 0 ? (
+                <AnimatedScenePlayer
+                  shots={videoShots}
+                  mode={activeViewMode}
+                  selectedShotId={currentSelectedShot?.shot_id}
+                  onSelectShot={(shotId) => setSelectedShotId(shotId)}
+                  title={(workflowState?.script_data as any)?.title || 'CineForge Production'}
                 />
               ) : (
                 <div className="text-stone-400 text-sm">Select a completed shot to preview</div>

@@ -268,12 +268,11 @@ export function buildOfflineContext(
     gender: s.speaker === secondName ? ('female' as const) : ('male' as const),
   }));
 
-  const videoClips = ['/Card_1_Video.mp4', '/Card_2_Video.mp4'];
-  const videoShots = shots.map((s, idx) => ({
+  const videoShots = shots.map((s) => ({
     shot_id: s.shot_id,
     speaker: s.speaker,
     dialogue: s.dialogue,
-    video_url: videoClips[idx % videoClips.length],
+    video_url: 'animated://scene',
     thumbnail_url: s.speaker === secondName ? profile.antagImg : profile.leadImg,
     prompt: s.visual_description,
     duration_seconds: s.duration_seconds,
