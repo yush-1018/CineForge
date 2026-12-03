@@ -32,6 +32,10 @@ export function AnimatedScenePlayer({
   const [isPlaying, setIsPlaying] = useState(true);
   const [voiceEnabled, setVoiceEnabled] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+  const [recordElapsedSec, setRecordElapsedSec] = useState(0);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const recordTimerRef = useRef<number | null>(null);
+  const recordTickRef = useRef<number | null>(null);
 
   const initialIdx = Math.max(
     0,
@@ -286,35 +290,88 @@ export function AnimatedScenePlayer({
     return () => cancelAnimationFrame(rafId);
   }, [currentShot, activeIdx, elapsedInShot, shotDuration, shots.length, title]);
 
+  const totalDurationSec = shots.reduce(
+    (acc, s) => acc + (Number(s.duration_seconds || s.duration_sec) || 6),
+    0
+  );
+  const targetRecordSec = mode === 'film' ? totalDurationSec : shotDuration;
+
+  const stopRecording = () => {
+    if (recordTimerRef.current) {
+      window.clearTimeout(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
+    if (recordTickRef.current) {
+      window.clearInterval(recordTickRef.current);
+      recordTickRef.current = null;
+    }
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+      recorderRef.current.stop();
+    }
+  };
+
+  useEffect(() => {
+    return () => stopRecording();
+  }, []);
+
   const handleDownloadWebM = () => {
     const canvas = canvasRef.current;
-    if (!canvas || isRecording) return;
+    if (!canvas) return;
+    if (isRecording) {
+      stopRecording();
+      return;
+    }
+
+    if (mode === 'film') {
+      setActiveIdx(0);
+      setElapsedInShot(0);
+      if (shots[0]?.shot_id && onSelectShot) {
+        onSelectShot(shots[0].shot_id);
+      }
+    }
+
     setIsRecording(true);
+    setRecordElapsedSec(0);
     setIsPlaying(true);
 
     try {
       const stream = canvas.captureStream(30);
-      const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+        ? 'video/webm;codecs=vp9'
+        : 'video/webm';
+      const recorder = new MediaRecorder(stream, { mimeType });
+      recorderRef.current = recorder;
       const chunks: BlobPart[] = [];
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) chunks.push(e.data);
       };
       recorder.onstop = () => {
-        const blob = new Blob(chunks, { type: 'video/webm' });
+        if (recordTickRef.current) {
+          window.clearInterval(recordTickRef.current);
+          recordTickRef.current = null;
+        }
+        const blob = new Blob(chunks, { type: mimeType });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `${title.replace(/[^a-z0-9]/gi, '_').toLowerCase()}_animated.webm`;
+        const suffix = mode === 'film' ? `full_${Math.round(targetRecordSec)}s` : `shot_${activeIdx + 1}`;
+        a.download = `${title.replace(/[^a-z0-9]/gi, '_').toLowerCase()}_${suffix}.webm`;
         a.click();
         URL.revokeObjectURL(url);
+        recorderRef.current = null;
         setIsRecording(false);
+        setRecordElapsedSec(0);
       };
-      recorder.start();
-      setTimeout(() => {
-        if (recorder.state !== 'inactive') recorder.stop();
-      }, Math.min(shotDuration * 1000, 6000));
+      recorder.start(1000);
+      recordTickRef.current = window.setInterval(() => {
+        setRecordElapsedSec((prev) => prev + 1);
+      }, 1000);
+      recordTimerRef.current = window.setTimeout(() => {
+        stopRecording();
+      }, targetRecordSec * 1000);
     } catch {
       setIsRecording(false);
+      setRecordElapsedSec(0);
     }
   };
 
@@ -395,12 +452,27 @@ export function AnimatedScenePlayer({
           </button>
           <button
             onClick={handleDownloadWebM}
-            disabled={isRecording}
-            className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 cursor-pointer disabled:opacity-50"
-            title="Record & Download Animated Clip (WebM)"
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg cursor-pointer transition-colors ${
+              isRecording
+                ? 'bg-red-600 hover:bg-red-500 text-white animate-pulse'
+                : 'bg-orange-600 hover:bg-orange-500 text-white'
+            }`}
+            title={
+              isRecording
+                ? 'Click to stop and save video now'
+                : mode === 'film'
+                  ? `Record & download full ${Math.round(targetRecordSec)}s film (.webm)`
+                  : `Record & download current shot (${Math.round(targetRecordSec)}s)`
+            }
           >
             <Download className="w-3.5 h-3.5" />
-            <span>{isRecording ? 'Recording...' : 'Save Clip'}</span>
+            <span>
+              {isRecording
+                ? `Recording ${recordElapsedSec}s / ${Math.round(targetRecordSec)}s (Stop)`
+                : mode === 'film'
+                  ? `Download Full ${Math.round(targetRecordSec)}s Video`
+                  : `Download Shot (${Math.round(targetRecordSec)}s)`}
+            </span>
           </button>
         </div>
       </div>
