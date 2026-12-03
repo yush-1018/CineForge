@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env';
-import { Response } from 'express';
+import type { Response, CookieOptions } from 'express';
 
 export interface JwtPayload {
   id: string;
@@ -17,20 +17,25 @@ export const verifyToken = (token: string): JwtPayload => {
   return jwt.verify(token, env.JWT_SECRET) as JwtPayload;
 };
 
+const getCookieOptions = (): CookieOptions => {
+  const isProd = env.NODE_ENV === 'production';
+  return {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: isProd ? 'none' : 'lax',
+  };
+};
+
 export const setTokenCookie = (res: Response, token: string) => {
   res.cookie('token', token, {
-    httpOnly: true,
-    secure: env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    ...getCookieOptions(),
     maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
   });
 };
 
 export const clearTokenCookie = (res: Response) => {
   res.cookie('token', '', {
-    httpOnly: true,
-    secure: env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    ...getCookieOptions(),
     expires: new Date(0),
   });
 };

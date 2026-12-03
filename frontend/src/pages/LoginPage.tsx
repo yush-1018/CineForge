@@ -4,35 +4,15 @@ import { GoogleLogin } from '@react-oauth/google';
 import { useState } from 'react';
 import apiClient from '../api/client';
 import strings from '../constants/strings.json';
-import { useAuth, type User } from '../context/AuthContext';
+import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-
-function parseJwt(token: string): any {
-  try {
-    const base64Url = token.split('.')[1];
-    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-    const binStr = atob(base64);
-    const bytes = new Uint8Array(binStr.length);
-    for (let i = 0; i < binStr.length; i++) {
-      bytes[i] = binStr.charCodeAt(i);
-    }
-    return JSON.parse(new TextDecoder().decode(bytes));
-  } catch {
-    try {
-      const base64Url = token.split('.')[1];
-      const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-      return JSON.parse(atob(base64));
-    } catch {
-      return null;
-    }
-  }
-}
 
 export default function LoginPage() {
   const navigate = useNavigate();
-  const { user, isLoading, loginAsGuest, setUserProfile } = useAuth();
+  const { user, isLoading, loginAsGuest, setUserProfile, checkAuth } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (isLoading) {
     return (
@@ -48,51 +28,41 @@ export default function LoginPage() {
   }
 
   const handleSuccess = async (credentialResponse: any) => {
+    setError(null);
+    if (!credentialResponse?.credential) {
+      setError('Google Sign-In did not return a credential token.');
+      return;
+    }
+
+    setIsSubmitting(true);
     try {
-      setError(null);
+      const response = await apiClient.post('/auth/google', {
+        credential: credentialResponse.credential,
+      });
 
-      // 1. Immediately extract the verified Google user from the Google ID token
-      if (credentialResponse?.credential) {
-        const payload = parseJwt(credentialResponse.credential);
-        if (payload) {
-          const googleUser: User = {
-            id: payload.sub || 'google-user-' + Date.now(),
-            googleId: payload.sub || '',
-            email: payload.email || '',
-            name: payload.name || payload.given_name || 'Director',
-            avatarUrl: payload.picture || '',
-            role: 'user',
-          };
-
-          // Store profile immediately in localStorage and state
-          setUserProfile(googleUser);
-
-          // 2. Try notifying backend in background (won't block UI if backend is offline or on localhost)
-          apiClient.post('/auth/google', {
-            credential: credentialResponse.credential,
-          }).catch(err => {
-            console.warn('Backend unavailable, proceeding with client Google session:', err);
-          });
-
-          // 3. Immediately enter dashboard
-          navigate('/dashboard', { replace: true });
-          return;
-        }
+      if (response.data?.user) {
+        setUserProfile(response.data.user);
+      } else {
+        await checkAuth();
       }
-
-      loginAsGuest();
       navigate('/dashboard', { replace: true });
     } catch (err: any) {
-      console.error('Login process failed:', err);
-      loginAsGuest();
-      navigate('/dashboard', { replace: true });
+      console.error('Google authentication failed:', err);
+      const serverMessage =
+        err?.response?.data?.error?.message ||
+        err?.response?.data?.message ||
+        (err?.response
+          ? `Server returned ${err.response.status}: ${err.response.statusText}`
+          : `Cannot reach backend (${apiClient.defaults.baseURL || 'VITE_API_URL is not set'}). Check backend URL and CORS.`);
+      setError(serverMessage);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const handleError = () => {
-    console.error('Google Login Failed');
-    loginAsGuest();
-    navigate('/dashboard', { replace: true });
+    console.error('Google Login popup failed');
+    setError('Google Sign-In popup failed or was blocked. Verify Authorized JavaScript origins in Google Cloud Console.');
   };
 
   return (
@@ -157,7 +127,7 @@ export default function LoginPage() {
           </div>
         )}
 
-        <div className="w-full flex justify-center">
+        <div className={`w-full flex justify-center ${isSubmitting ? 'opacity-60 pointer-events-none' : ''}`}>
           <GoogleLogin
             onSuccess={handleSuccess}
             onError={handleError}

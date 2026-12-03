@@ -8,17 +8,32 @@ import { requestLogger } from './middleware/requestLogger';
 
 const app = express();
 
-const allowedOrigins = [
-  'http://localhost:5173',
-  'https://cine-forge-two.vercel.app',
-];
+// Trust reverse proxy (Render/Vercel/Nginx) so Secure cookies work over HTTPS
+app.set('trust proxy', 1);
+
+// Allow Google Sign-In popup to communicate via postMessage
+app.use((_req, res, next) => {
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  next();
+});
+
+const allowedOrigins = env.FRONTEND_URL
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
 
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin) || origin.endsWith('.vercel.app')) {
+    if (!origin) {
+      callback(null, true);
+      return;
+    }
+    const normalizedOrigin = origin.replace(/\/+$/, '');
+    if (allowedOrigins.includes(normalizedOrigin)) {
       callback(null, true);
     } else {
-      callback(null, true);
+      console.warn(`[CORS] Blocked request from disallowed origin: ${origin}. Allowed: ${allowedOrigins.join(', ')}`);
+      callback(new Error(`Origin ${origin} is not allowed by CORS`));
     }
   },
   credentials: true

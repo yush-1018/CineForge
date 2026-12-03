@@ -35,9 +35,7 @@ export const getUploadUrl = async (req: Request, res: Response, next: NextFuncti
       ? `projects/${projectId}/characters/${String(characterId).replace(/[^A-Za-z0-9_-]/g, '')}/references/${uniqueId}.${extension}`
       : `projects/${projectId}/references/${uniqueId}.${extension}`;
 
-    let uploadUrl = await storageService.generateUploadUrl(bucketName, objectKey);
-    // Rewrite host for local docker-compose environment so frontend can upload
-    uploadUrl = uploadUrl.replace('cineforge-minio', 'localhost');
+    const uploadUrl = await storageService.generateUploadUrl(bucketName, objectKey);
 
     res.json({
       uploadUrl,
@@ -79,8 +77,7 @@ export const createAsset = async (req: Request, res: Response, next: NextFunctio
     });
 
     await asset.save();
-    let downloadUrl = await storageService.generateDownloadUrl(bucket, objectKey);
-    downloadUrl = downloadUrl.replace('cineforge-minio', 'localhost');
+    const downloadUrl = await storageService.generateDownloadUrl(bucket, objectKey);
     res.status(201).json({ asset: { ...asset.toObject(), downloadUrl } });
   } catch (error) {
     next(error);
@@ -102,8 +99,7 @@ export const getPresignedMediaUrl = async (req: Request, res: Response, next: Ne
       return;
     }
 
-    let url = await storageService.generateDownloadUrl(bucket, key);
-    url = url.replace('cineforge-minio', 'localhost');
+    const url = await storageService.generateDownloadUrl(bucket, key);
     res.redirect(302, url);
   } catch (error) {
     next(error);
@@ -124,8 +120,7 @@ export const getAssetsByProject = async (req: Request, res: Response, next: Next
     // Generate download URLs for each asset
     const assetsWithUrls = await Promise.all(
       assets.map(async (asset) => {
-        let downloadUrl = await storageService.generateDownloadUrl(asset.bucket, asset.objectKey);
-        downloadUrl = downloadUrl.replace('cineforge-minio', 'localhost');
+        const downloadUrl = await storageService.generateDownloadUrl(asset.bucket, asset.objectKey);
         return { ...asset.toObject(), downloadUrl };
       })
     );

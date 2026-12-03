@@ -7,23 +7,26 @@ class StorageService {
   private presignClient: Minio.Client;
 
   constructor() {
+    const port = parseInt(env.MINIO_PORT || '9000', 10);
+    const useSSL = env.MINIO_USE_SSL === 'true';
+    const region = env.MINIO_REGION || 'us-east-1';
+
     this.minioClient = new Minio.Client({
-      endPoint: env.MINIO_ENDPOINT || 'localhost',
-      port: parseInt(env.MINIO_PORT || '9000', 10),
-      useSSL: env.MINIO_USE_SSL === 'true',
+      endPoint: env.MINIO_ENDPOINT,
+      port,
+      useSSL,
       accessKey: env.MINIO_ACCESS_KEY,
       secretKey: env.MINIO_SECRET_KEY,
     });
 
-    // Client specifically for generating presigned URLs that the browser will use.
-    // It must use 'localhost' so the generated AWS Signature V4 matches the browser's Host header.
+    // Public endpoint for browser-accessible presigned URLs (e.g. 'localhost' in docker-compose or S3/R2 domain in prod)
     this.presignClient = new Minio.Client({
-      endPoint: 'localhost',
-      port: parseInt(env.MINIO_PORT || '9000', 10),
-      useSSL: env.MINIO_USE_SSL === 'true',
+      endPoint: env.MINIO_PUBLIC_ENDPOINT || env.MINIO_ENDPOINT,
+      port,
+      useSSL,
       accessKey: env.MINIO_ACCESS_KEY,
       secretKey: env.MINIO_SECRET_KEY,
-      region: 'us-east-1', // Explicit region makes presigning completely offline
+      region,
     });
   }
 
@@ -32,19 +35,17 @@ class StorageService {
    */
   async initializeBuckets() {
     const buckets = ['cineforge-assets', 'cineforge-renders'];
-    
+
     for (const bucketName of buckets) {
       try {
         const exists = await this.minioClient.bucketExists(bucketName);
         if (!exists) {
-          await this.minioClient.makeBucket(bucketName, 'us-east-1');
+          await this.minioClient.makeBucket(bucketName, env.MINIO_REGION || 'us-east-1');
           console.log(`[StorageService] Bucket '${bucketName}' created.`);
         } else {
           console.log(`[StorageService] Bucket '${bucketName}' already exists.`);
         }
 
-        // Set bucket policy to allow public read (for pre-signed URL downloads)
-        // and direct PUT uploads from pre-signed URLs
         const policy = JSON.stringify({
           Version: '2012-10-17',
           Statement: [

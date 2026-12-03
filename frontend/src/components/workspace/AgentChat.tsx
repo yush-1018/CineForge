@@ -353,7 +353,10 @@ export function AgentChat({ project, workflowState, onFetchState, onSwitchTab }:
     setMessages(prev => [...prev, tempUserMessage]);
 
     try {
-      const baseURL = apiClient.defaults.baseURL || 'http://localhost:3000/api';
+      const baseURL = apiClient.defaults.baseURL;
+      if (!baseURL) {
+        throw new Error('VITE_API_URL is not configured');
+      }
       const res = await fetch(`${baseURL}/projects/${projectId}/messages`, {
         method: 'POST',
         credentials: 'include',

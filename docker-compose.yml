@@ -24,9 +24,9 @@ services:
       - "9000:9000"
       - "9001:9001"
     environment:
-      MINIO_ROOT_USER: admin
-      MINIO_ROOT_PASSWORD: password123
-      MINIO_CORS_ALLOW_ORIGIN: "http://localhost:5173"
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-admin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY}
+      MINIO_CORS_ALLOW_ORIGIN: ${FRONTEND_URL:-http://localhost:5173}
     command: server /data --console-address ":9001"
     volumes:
       - minio_data:/data
@@ -35,15 +35,19 @@ services:
   frontend:
     build:
       context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:3000/api}
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID}
     container_name: cineforge-frontend
     ports:
       - "5173:5173"
     volumes:
       - ./frontend:/app
       - /app/node_modules
+    env_file:
+      - ./frontend/.env
     environment:
       - CHOKIDAR_USEPOLLING=true
-      - VITE_GOOGLE_CLIENT_ID=44764823582-a40es2ece62bg7v4mmsukbgvpb9kcqle.apps.googleusercontent.com
     depends_on:
       - backend
 
@@ -56,20 +60,19 @@ services:
     volumes:
       - ./backend:/app
       - /app/node_modules
+    env_file:
+      - ./backend/.env
     environment:
       - PORT=3000
-      - NODE_ENV=development
-      - MONGO_URI=mongodb://cineforge-mongo:27017/cineforge
-      - REDIS_URL=redis://cineforge-redis:6379
-      - JWT_SECRET=development_secret_key_change_in_production
-      - INTERNAL_API_KEY=development_internal_api_key_123
-      - MINIO_ENDPOINT=cineforge-minio
-      - MINIO_PORT=9000
-      - MINIO_ACCESS_KEY=admin
-      - MINIO_SECRET_KEY=password123
-      - MINIO_USE_SSL=false
-      - GOOGLE_CLIENT_ID=44764823582-a40es2ece62bg7v4mmsukbgvpb9kcqle.apps.googleusercontent.com
-      - AI_SERVICE_URL=http://cineforge-ai-service:8000
+      - NODE_ENV=${NODE_ENV:-development}
+      - FRONTEND_URL=${FRONTEND_URL:-http://localhost:5173}
+      - MONGO_URI=${MONGO_URI:-mongodb://cineforge-mongo:27017/cineforge}
+      - REDIS_URL=${REDIS_URL:-redis://cineforge-redis:6379}
+      - MINIO_ENDPOINT=${MINIO_ENDPOINT:-cineforge-minio}
+      - MINIO_PUBLIC_ENDPOINT=${MINIO_PUBLIC_ENDPOINT:-localhost}
+      - MINIO_PORT=${MINIO_PORT:-9000}
+      - MINIO_USE_SSL=${MINIO_USE_SSL:-false}
+      - AI_SERVICE_URL=${AI_SERVICE_URL:-http://cineforge-ai-service:8000}
     depends_on:
       - mongodb
       - redis
@@ -82,17 +85,16 @@ services:
       - "8000:8000"
     volumes:
       - ./ai-service:/app
+    env_file:
+      - ./ai-service/.env
     environment:
       - PYTHONUNBUFFERED=1
-      - INTERNAL_API_KEY=development_internal_api_key_123
-      - BACKEND_URL=http://cineforge-backend:3000
-      - REDIS_URL=redis://cineforge-redis:6379
-      - STORAGE_MODE=minio
-      - MINIO_ENDPOINT=cineforge-minio
-      - MINIO_PORT=9000
-      - MINIO_ACCESS_KEY=admin
-      - MINIO_SECRET_KEY=password123
-      - MINIO_USE_SSL=false
+      - BACKEND_URL=${BACKEND_URL:-http://cineforge-backend:3000}
+      - REDIS_URL=${REDIS_URL:-redis://cineforge-redis:6379}
+      - STORAGE_MODE=${STORAGE_MODE:-minio}
+      - MINIO_ENDPOINT=${MINIO_ENDPOINT:-cineforge-minio}
+      - MINIO_PORT=${MINIO_PORT:-9000}
+      - MINIO_USE_SSL=${MINIO_USE_SSL:-false}
     depends_on:
       - redis
 
