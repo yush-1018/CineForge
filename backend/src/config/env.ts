@@ -36,7 +36,7 @@ const envSchema = z.object({
   MINIO_SECRET_KEY: z.string().default('password123'),
   MINIO_USE_SSL: z.string().default('false'),
   MINIO_REGION: z.string().default('us-east-1'),
-  AI_SERVICE_URL: z.string().url().default('http://localhost:8000'),
+  AI_SERVICE_URL: z.string().url().default('http://localhost:8000').transform((u) => u.replace(/\/+$/, '').replace(/\/api$/, '')),
   INTERNAL_API_KEY: z.string().min(1).default('development_internal_api_key_123'),
 });
 

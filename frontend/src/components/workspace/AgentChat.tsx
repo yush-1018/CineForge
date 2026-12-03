@@ -380,9 +380,9 @@ export function AgentChat({ project, workflowState, onFetchState, onSwitchTab }:
         } catch {
           // ignore parsing error
         }
-        if (res.status === 401) {
+        if (res.status === 401 && errText === 'Failed to send message') {
           errText = 'Session expired. Please refresh the page and log in again.';
-        } else if (res.status === 404) {
+        } else if (res.status === 404 && errText === 'Failed to send message') {
           errText = 'Project not found or unauthorized.';
         }
         throw new Error(errText);
