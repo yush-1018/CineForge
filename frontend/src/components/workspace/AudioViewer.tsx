@@ -50,17 +50,26 @@ export function AudioViewer({ workflowState, projectId, onRefreshState }: AudioV
     return acc;
   }, {});
 
-  const togglePlay = async (shotId: string) => {
+  const togglePlay = async (shotId: string, vo?: Voiceover) => {
     const audio = audioRefs.current[shotId];
-    if (!audio) return;
 
     if (playingShotId === shotId) {
-      audio.pause();
-      setPlayingShotId(null);
-    } else {
-      if (playingShotId && audioRefs.current[playingShotId]) {
-        audioRefs.current[playingShotId]?.pause();
+      if (audio) audio.pause();
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
       }
+      setPlayingShotId(null);
+      return;
+    }
+
+    if (playingShotId && audioRefs.current[playingShotId]) {
+      audioRefs.current[playingShotId]?.pause();
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+
+    if (vo?.audio_url && audio) {
       try {
         await audio.play();
         setPlayingShotId(shotId);
@@ -68,6 +77,18 @@ export function AudioViewer({ workflowState, projectId, onRefreshState }: AudioV
         console.error('Audio playback failed:', err);
         setPlayingShotId(null);
       }
+      return;
+    }
+
+    if (vo?.dialogue && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      const utterance = new SpeechSynthesisUtterance(vo.dialogue);
+      const isFemaleVoice = getGender(vo) === 'female';
+      utterance.pitch = isFemaleVoice ? 1.15 : 0.9;
+      utterance.rate = 0.98;
+      utterance.onend = () => setPlayingShotId(null);
+      utterance.onerror = () => setPlayingShotId(null);
+      setPlayingShotId(shotId);
+      window.speechSynthesis.speak(utterance);
     }
   };
 
@@ -343,8 +364,8 @@ export function AudioViewer({ workflowState, projectId, onRefreshState }: AudioV
                       isDark ? 'bg-black/40 border-white/10' : 'bg-[#FAF7F2] border-stone-200/60'
                     }`}>
                       <button
-                        onClick={() => togglePlay(vo.shot_id)}
-                        disabled={!vo.audio_url}
+                        onClick={() => togglePlay(vo.shot_id, vo)}
+                        disabled={!vo.audio_url && !vo.dialogue}
                         className={`w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer disabled:opacity-40 ${
                           isPlaying
                             ? isFemale ? 'bg-purple-600 text-white shadow-md scale-105' : 'bg-blue-600 text-white shadow-md scale-105'
