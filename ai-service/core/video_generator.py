@@ -71,6 +71,78 @@ def _extract_video_path(result) -> Optional[str]:
     return None
 
 
+def generate_veo_video_clip(
+    image_path: str,
+    prompt: str,
+    duration: float = 8.0,
+) -> Optional[str]:
+    """
+    Generates a cinematic 6-10s video clip using Google Veo via the google-genai SDK
+    when GEMINI_API_KEY has Veo access enabled. Returns path to downloaded .mp4 or None.
+    """
+    api_key = os.getenv("GEMINI_API_KEY", "") or getattr(settings, "GEMINI_API_KEY", "")
+    if not api_key:
+        return None
+
+    try:
+        from google import genai
+        from google.genai import types
+        import tempfile
+
+        client = genai.Client(api_key=api_key)
+        veo_model = os.getenv("VEO_MODEL", "veo-2.0-generate-001")
+        clip_secs = max(5, min(8, int(round(duration))))
+
+        image_input = None
+        if image_path and os.path.exists(image_path):
+            with open(image_path, "rb") as f:
+                image_bytes = f.read()
+            mime = "image/png" if image_path.lower().endswith(".png") else "image/jpeg"
+            image_input = types.Image(image_bytes=image_bytes, mime_type=mime)
+
+        logger.info(f"Attempting Google Veo video generation (model={veo_model}, duration={clip_secs}s)...")
+        op_kwargs: Dict[str, object] = {
+            "model": veo_model,
+            "prompt": prompt,
+            "config": types.GenerateVideosConfig(
+                aspect_ratio="16:9",
+                duration_seconds=clip_secs,
+            ),
+        }
+        if image_input is not None:
+            op_kwargs["image"] = image_input
+
+        operation = client.models.generate_videos(**op_kwargs)  # type: ignore[arg-type]
+
+        deadline = time.time() + 180
+        while not operation.done and time.time() < deadline:
+            time.sleep(5)
+            operation = client.operations.get(operation)
+
+        if not operation.done or not getattr(operation, "response", None):
+            logger.warning("Google Veo operation timed out or returned empty response.")
+            return None
+
+        generated_videos = getattr(operation.response, "generated_videos", None) or []
+        if not generated_videos:
+            logger.warning("Google Veo returned no generated_videos.")
+            return None
+
+        video_obj = generated_videos[0].video
+        out_fd, out_path = tempfile.mkstemp(prefix="veo_shot_", suffix=".mp4")
+        os.close(out_fd)
+
+        client.files.download(file=video_obj)
+        video_obj.save(out_path)
+        if os.path.exists(out_path) and os.path.getsize(out_path) > 0:
+            logger.info(f"Google Veo generated clip successfully: {out_path}")
+            return out_path
+        return None
+    except Exception as exc:
+        logger.warning(f"Google Veo generation unavailable/failed ({exc}); falling back to Wan 2.2 pool.")
+        return None
+
+
 def generate_ai_video_clip(
     image_path: str,
     prompt: str,
@@ -79,13 +151,19 @@ def generate_ai_video_clip(
     steps: int = 4
 ) -> Optional[str]:
     """
-    Generates a fluid, highly animated AI video clip from a keyframe image using
-    Wan 2.2 Image-to-Video across a resilient pool of ZeroGPU spaces with automatic failover.
-    Ensures continuous motion without freezing or static holds.
+    Generates a fluid, highly animated AI video clip from a keyframe image.
+    Uses Google Veo first when GEMINI_API_KEY supports Veo, with automatic failover
+    to Wan 2.2 Image-to-Video across a resilient pool of ZeroGPU spaces.
     """
     if not os.path.exists(image_path):
         logger.warning(f"Image not found at {image_path}")
         return None
+
+    clip_duration = float(duration if duration is not None else settings.PROVIDER_CLIP_SECONDS)
+    if not hf_token and os.getenv("VIDEO_PROVIDER", "auto").lower() in ("auto", "veo"):
+        veo_path = generate_veo_video_clip(image_path=image_path, prompt=prompt, duration=clip_duration)
+        if veo_path:
+            return veo_path
 
     # Filter spaces that are not on cooldown
     available_spaces = [s for s in CANDIDATE_VIDEO_SPACES if is_space_available(s)]
