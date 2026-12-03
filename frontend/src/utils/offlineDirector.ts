@@ -46,6 +46,7 @@ const STOP_WORDS = new Set([
   'Into', 'From', 'Under', 'Over', 'Against', 'Between', 'Without', 'Within',
   'Create', 'Make', 'Generate', 'Write', 'Build', 'Film', 'Movie', 'Trailer', 'Video',
   'Story', 'Scene', 'About', 'Act', 'Shot', 'Part', 'Chapter', 'CineForge', 'Director', 'Please',
+  'Named', 'Called', 'Mysterious', 'Relentless', 'Missing', 'Encrypted',
   'Mumbai', 'Delhi', 'Tokyo', 'Kyoto', 'Neo', 'Mars', 'Earth', 'London', 'Paris', 'Himalayan', 'City'
 ]);
 
@@ -53,10 +54,10 @@ function extractCustomNames(prompt: string): string[] {
   const unique: string[] = [];
 
   // 1. Prefer explicit role/naming cues like "detective Arjun", "named Meera", "guardian Aarav"
-  const cueRegex = /\b(?:named|called|detective|inspector|agent|astronaut|guardian|mage|hacker|pilot|captain|hero|operative|informant)\s+([A-Z][a-z]{2,15})\b/gi;
+  const cueRegex = /\b(?:[Nn]amed|[Cc]alled|[Dd]etective|[Ii]nspector|[Aa]gent|[Aa]stronaut|[Gg]uardian|[Mm]age|[Hh]acker|[Pp]ilot|[Cc]aptain|[Hh]ero|[Oo]perative|[Ii]nformant)\s+([A-Z][a-z]{2,15})\b/g;
   let match: RegExpExecArray | null;
   while ((match = cueRegex.exec(prompt)) !== null) {
-    const candidate = match[1].charAt(0).toUpperCase() + match[1].slice(1);
+    const candidate = match[1];
     if (!STOP_WORDS.has(candidate) && !unique.includes(candidate)) {
       unique.push(candidate);
     }
