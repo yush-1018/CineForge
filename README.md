@@ -1,5 +1,7 @@
 # CineForge
 
+> **Live App:** [https://cine-forge-two.vercel.app](https://cine-forge-two.vercel.app) | **Latest Deployment:** [https://cine-forge-kjp1tkp9d-yush-1018s-projects.vercel.app](https://cine-forge-kjp1tkp9d-yush-1018s-projects.vercel.app) | **Backend API:** [https://cineforge-31xo.onrender.com](https://cineforge-31xo.onrender.com)
+
 **CineForge** is an open-source, AI-powered agentic film studio with a human-in-the-loop (HITL) Director workspace for orchestrating multi-agent workflows that turn story prompts and scripts into cinematic trailers and short films.
 
 Powered by a **5-agent pipeline** (**Script**, **Character**, **Voiceover**, **Video**, and **Editor**), CineForge breaks filmmaking down into reviewable stages. You act as the Director—guiding the AI through an interactive chat interface while reviewing, revising, and approving structured scripts, character continuity sheets, voiceover tracks, and rendered video shots before the final cut is assembled.
@@ -8,8 +10,9 @@ Powered by a **5-agent pipeline** (**Script**, **Character**, **Voiceover**, **V
 
 ## Live Deployments & Documentation
 
-- **Frontend (Vercel):** [https://cine-forge-two.vercel.app](https://cine-forge-two.vercel.app)
-- **Backend Health (Render):** [https://cineforge-31xo.onrender.com/api/health](https://cineforge-31xo.onrender.com/api/health)
+- **Live Frontend (Vercel Production):** [https://cine-forge-two.vercel.app](https://cine-forge-two.vercel.app)
+- **Live Frontend (Latest Vercel URL):** [https://cine-forge-kjp1tkp9d-yush-1018s-projects.vercel.app](https://cine-forge-kjp1tkp9d-yush-1018s-projects.vercel.app)
+- **Live Backend API (Render):** [https://cineforge-31xo.onrender.com](https://cineforge-31xo.onrender.com) ([Health Check](https://cineforge-31xo.onrender.com/api/health))
 - **GitHub Repository:** [https://github.com/yush-1018/CineForge](https://github.com/yush-1018/CineForge)
 - **Product Requirements Documents (PRD):**
   - Summary PRD: [`CineForge_PRD_Formatted.pdf`](./CineForge_PRD_Formatted.pdf)
@@ -75,12 +78,12 @@ CineForge/
    docker compose up --build
    ```
    Services launched:
-   - **Frontend:** [http://localhost:5173](http://localhost:5173)
+   - **Frontend:** `http://localhost:5173`
    - **Backend (Node.js):** `http://localhost:3000`
    - **AI Service (FastAPI):** `http://localhost:8000`
    - **MongoDB:** `localhost:27017`
    - **Redis:** `localhost:6379`
-   - **MinIO:** `http://localhost:9000` (Console at `9001`)
+   - **MinIO:** `localhost:9000` (Console at `9001`)
 
 ### Option 2: Frontend Only (Quick Local Preview)
 
@@ -89,14 +92,14 @@ cd frontend
 npm install
 npm run dev
 ```
-Open [http://localhost:5173](http://localhost:5173) and click **Continue as Guest Director** to test the full 4-stage workflow locally.
+Open `http://localhost:5173` (or use the live deployed link [https://cine-forge-two.vercel.app](https://cine-forge-two.vercel.app)) and click **Continue as Guest Director** to test the full 4-stage workflow.
 
 ---
 
 ## Cloud Deployment Environment Variables
 
 - **Frontend (Vercel — Root Directory: `frontend`):**
-  - `VITE_API_URL` — Backend API base URL (e.g., `https://cineforge-31xo.onrender.com/api`)
+  - `VITE_API_URL` — Backend API base URL (`https://cineforge-31xo.onrender.com/api`)
   - `VITE_GOOGLE_CLIENT_ID` — Google OAuth 2.0 Client ID
 - **Backend (Render — `backend/Dockerfile`):**
   - `PORT`, `NODE_ENV`, `MONGO_URI`, `JWT_SECRET`, `GOOGLE_CLIENT_ID`, `INTERNAL_API_KEY`, `AI_SERVICE_URL`
